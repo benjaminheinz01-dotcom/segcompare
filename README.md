@@ -262,5 +262,5 @@ PENGWIN Task 1 – Pelvic Fracture Segmentation on CT, Trainingsdaten,
 ## Lizenz
 
 Code: MIT, siehe [LICENSE](LICENSE). Mitgelieferte three.js-Dateien
-(`segcompare/vendor/`): MIT, © Three.js Authors. Die Datensätze gehören ihren
+(`segcompare/vendor/`): MIT, © Three.js Authors, siehe [vendor/LICENSE](segcompare/vendor/LICENSE). Die Datensätze gehören ihren
 jeweiligen Urhebern (Lizenzen oben) und liegen nicht im Repository.
