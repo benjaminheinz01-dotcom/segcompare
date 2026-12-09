@@ -1,9 +1,11 @@
-# Core (comparison and report)
+# Core (comparison and report). Versions pinned to the tested set (Python 3.9);
+# e.g. fast_simplification 0.2 installs on 3.9 but needs Python >= 3.10.
 numpy==1.26.4
-scipy
-SimpleITK
-scikit-image
-trimesh
-fast_simplification   # mesh reduction for the 3D view
-matplotlib
+scipy==1.13.1
+SimpleITK==2.5.7
+scikit-image==0.24.0
+trimesh==4.12.2
+fast_simplification==0.1.12   # mesh reduction for the 3D view
+matplotlib==3.9.4
+pydicom==2.4.4                # reading DICOM-SEG (AIMI data set)
 pytest

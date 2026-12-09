@@ -7,7 +7,26 @@ statistisch zusammen und erzeugt farbige 3D-Abweichungskarten.
 
 > Prototyp für eine Doktorarbeit im Bereich medizinischer 3D-Druck.
 > Entwickelt und getestet nur mit **öffentlichen, anonymisierten Daten**
-> (PENGWIN-Challenge). Keine Patientendaten im Repository.
+> (PENGWIN-Challenge, NCI IDC AIMI). Keine Patientendaten im Repository.
+
+![3D-Abweichungskarte: linkes Hüftbein, KI-Oberfläche eingefärbt nach Abstand zur händischen Segmentierung](docs/abweichungskarte.jpg)
+
+*Linkes Hüftbein (PENGWIN-Fall 004): Oberfläche der KI-Segmentierung (TotalSegmentator),
+eingefärbt nach ihrem Abstand zur händischen – rot = KI zu groß, blau = zu klein.
+Die Maus zeigt den Abstand an jeder Stelle.*
+
+## Auf einen Blick
+
+Erste Ergebnisse (Funktionstest, wenige Fälle – Details [unten](#erstes-ergebnis-prototyp-3-pengwin-fälle-2026-12-09)):
+
+1. **Beckenfrakturen (PENGWIN, 3 Fälle):** Knochen insgesamt gut getroffen (Dice 0,93,
+   HD95 1,5–2,2 mm), aber systematisch etwa 0,6 mm zu „dick“ (+8–13 % Volumen).
+2. **Fragmente:** Die KI übersieht kein Bruchstück, trennt aber nur 1 von 10
+   Nebenfragmenten vom Hauptstück – im Dice unsichtbar, für ein gedrucktes
+   Repositionsmodell entscheidend.
+3. **581 Paare KI vs. vom Radiologen korrigierte KI (AIMI):** Organe übernimmt der
+   Mensch fast unverändert (Dice ≈ 0,99–1,0), Tumoren/Läsionen deutlich weniger
+   (Median 0,59–0,88) – und dort sind sich auch zwei Menschen uneinig.
 
 ## Was gemessen wird
 
@@ -76,7 +95,6 @@ Ergebnis im Ordner `ergebnisse/`:
   40 000 Dreiecke reduziert und geglättet – die Messwerte stammen aus der
   vollen Auflösung. Für schon vorhandene Karten neu erzeugen:
   `.venv/bin/python -m segcompare.viewer ergebnisse/B_mit_S1`
-
 - `fragmente.csv` (mit `--fragments`) – eine Zeile je händischem Fragment: Volumen,
   wie viel davon im KI-Knochen liegt, bestes KI-Teil und Status (siehe unten)
 
@@ -134,6 +152,25 @@ gut der Hälfte der Paare der Fall), wird per nächstem Nachbarn angeglichen.
 **Vorsicht bei der Deutung:** Die Referenz ist die *nachgebesserte KI*, keine
 unabhängige händische Segmentierung. Gemessen wird, wie stark der Mensch eingreifen
 musste. Fälle, die ohne Änderung akzeptiert wurden, haben keine Korrektur und fehlen.
+
+**Ergebnis (Auswahl, Dice Median [IQR]):**
+
+| Aufgabe | Struktur | Prüfer | n | Dice |
+|---|---|---|---|---|
+| Hirntumor (MRT) | Tumor gesamt | Radiologe | 55 | 1,000 [0,994–1,000] |
+| Niere (CT) | Niere | Radiologe | 31 | 0,997 [0,990–1,000] |
+| Brust (MRT) | Brust | Radiologe | 92 | 1,000 [1,000–1,000] |
+| Brust (MRT) | Drüsengewebe | Radiologe | 92 | 0,933 [0,734–0,996] |
+| Brust (MRT) | Tumor/Läsion | Radiologe | 92 | 0,590 [0,130–0,909] |
+| Brust (PET/CT) | FDG-Tumor | Radiologe | 7 | 0,000 [0,000–0,389] |
+| Brust (PET/CT) | FDG-Tumor | **Radiologe vs. Laie** | 4 | 0,475 [0,405–0,613] |
+| Leber (CT) | Leber | **Radiologe vs. Laie** | 3 | 0,991 [0,976–0,994] |
+
+Ganze Organe werden fast unverändert übernommen; bei Läsionen greift der Mensch
+stark ein (im Brust-PET/CT fand die KI 4 von 7 Tumoren gar nicht). Die Zeilen
+„Radiologe vs. Laie“ vergleichen zwei menschliche Korrekturen desselben Bildes:
+Bei Läsionen sind sich auch Menschen uneinig – ein erster, kleiner Maßstab für
+die Inter-Rater-Variabilität.
 
 ## Statistik
 
@@ -196,7 +233,6 @@ Drei Lehren daraus:
    durchgehend etwa 0,6 mm „dicker“ (+8–13 % Volumen, Abweichungskarte fast
    überall leicht rot). Das spricht für eine andere Grenzziehung an der
    Knochenoberfläche, nicht für Fehlerkennungen.
-
 3. **Erkannt ja, getrennt nein.** Auf Fragment-Ebene (`--fragments`) liegt jedes
    der 19 händischen Fragmente zu ≥ 90 % im KI-Knochen – übersehen wird nichts.
    Von den 10 Nebenfragmenten (alle außer dem jeweils größten Stück) trennt die
@@ -210,9 +246,21 @@ Drei Lehren daraus:
    | Hüftbein links | 4 | 3 | 1 | 0 | 0 | 0,86 |
    | Hüftbein rechts | 7 | 4 | 3 | 0 | 0 | 0,73 |
 
+**Ausreißer HD max (Kreuzbein, Fall 002: 18 mm):** Die KI zieht das Kreuzbein in einem
+dünnen Zipfel 11 mm weiter nach unten als die händische Segmentierung (14 Schichten,
+nur 0,46 ml, CT-Dichte im Median 51 HU statt 185 HU im übrigen Kreuzbein – also
+überwiegend Weichgewebe). Eine kleine Übersegmentierung an der Kreuzbeinspitze:
+im Dice unsichtbar, im HD max dominant. Deshalb wird HD95 statt HD max berichtet.
+
 Nur 3 Fälle – das ist ein Funktionstest, keine belastbare Aussage.
 
 ## Datenquelle für die Entwicklung
 
 PENGWIN Task 1 – Pelvic Fracture Segmentation on CT, Trainingsdaten,
 <https://zenodo.org/records/10927452>, Lizenz CC BY 4.0.
+
+## Lizenz
+
+Code: MIT, siehe [LICENSE](LICENSE). Mitgelieferte three.js-Dateien
+(`segcompare/vendor/`): MIT, © Three.js Authors. Die Datensätze gehören ihren
+jeweiligen Urhebern (Lizenzen oben) und liegen nicht im Repository.
