@@ -1,0 +1,47 @@
+"""Command line: compare a folder (or a single file) of manual vs. AI segmentations."""
+import argparse
+import sys
+from pathlib import Path
+
+from .compare import compare_case, compare_folders, case_id
+from .labels import load_mapping
+from .report import print_summary, write_csv, write_html
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="segcompare",
+        description="Vergleicht händische (Referenz) mit KI-Segmentierungen desselben CTs.")
+    ap.add_argument("--ref", type=Path, required=True, help="Ordner oder Datei mit händischen Segmentierungen")
+    ap.add_argument("--test", type=Path, required=True, help="Ordner oder Datei mit KI-Segmentierungen")
+    ap.add_argument("--mapping", type=Path, required=True, help="JSON: welche Labels zu welcher Struktur gehören")
+    ap.add_argument("--out", type=Path, default=Path("ergebnisse"), help="Ausgabeordner (Standard: ergebnisse)")
+    ap.add_argument("--tolerance", type=lambda s: float(s.replace(",", ".")), default=1.0,
+                    help="Toleranz für den Oberflächen-Dice in mm (Standard 1,0)")
+    ap.add_argument("--maps", action="store_true", help="farbige 3D-Abweichungskarten (PLY) erzeugen")
+    args = ap.parse_args(argv)
+
+    for p in (args.ref, args.test, args.mapping):
+        if not p.exists():
+            print(f"Nicht gefunden: {p}", file=sys.stderr)
+            return 2
+    mapping = load_mapping(args.mapping)
+    maps_dir = args.out / "abweichungskarten" if args.maps else None
+
+    if args.ref.is_dir():
+        rows, notes = compare_folders(args.ref, args.test, mapping, args.tolerance, maps_dir)
+    else:
+        rows, notes = compare_case(case_id(args.ref), args.ref, args.test, mapping, args.tolerance, maps_dir)
+    if not rows:
+        print("Keine passenden Fallpaare gefunden (gleicher Dateiname in beiden Ordnern?).", file=sys.stderr)
+        return 2
+
+    write_csv(rows, args.out / "ergebnisse.csv")
+    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes)
+    print_summary(rows, args.tolerance)
+    for n in notes:
+        print(f"Hinweis: {n}")
+    print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nBericht: {args.out / 'bericht.html'}")
+    if maps_dir:
+        print(f"Abweichungskarten: {maps_dir}/ (blau = KI zu klein, rot = KI zu groß)")
+    return 0

@@ -1,0 +1,9 @@
+{
+  "name": "PENGWIN (händisch) vs. TotalSegmentator – Becken",
+  "hinweis": "PENGWIN: jedes Fragment eigenes Label (1-10 Kreuzbein, 11-20 Hüfte links, 21-30 Hüfte rechts); TotalSegmentator 'total': 25 sacrum, 77 hip_left, 78 hip_right. Fragmente werden je Knochen zusammengefasst.",
+  "structures": {
+    "Kreuzbein":        {"reference": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],           "test": [25]},
+    "Hüftbein links":   {"reference": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],  "test": [77]},
+    "Hüftbein rechts":  {"reference": [21, 22, 23, 24, 25, 26, 27, 28, 29, 30],  "test": [78]}
+  }
+}

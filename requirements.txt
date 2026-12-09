@@ -1,0 +1,8 @@
+# Core (comparison and report)
+numpy==1.26.4
+scipy
+SimpleITK
+scikit-image
+trimesh
+matplotlib
+pytest

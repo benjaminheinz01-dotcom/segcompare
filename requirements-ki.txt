@@ -1,0 +1,12 @@
+# Optional: run TotalSegmentator locally (only needed to *create* AI segmentations).
+# Pinned for Python 3.9 on macOS (newer TotalSegmentator/nnU-Net/pydicom need Python >= 3.10).
+# Install:  pip install -r requirements-ki.txt  &&  pip install --no-deps TotalSegmentator==2.4.0 dicom2nifti==2.4.11
+torch
+nnunetv2==2.5.2
+blosc2==2.5.1
+nibabel
+p_tqdm
+pydicom<3
+requests
+xmltodict
+pandas

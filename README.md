@@ -1,0 +1,116 @@
+# segcompare – KI- vs. händische Segmentierung vergleichen
+
+Werkzeug für die Auswertung, **wie gut eine KI-Segmentierung im Vergleich zur
+händischen Segmentierung** desselben CTs ist. Es berechnet je Fall und je
+Struktur (z. B. „Hüftbein links“) die üblichen Übereinstimmungsmaße, fasst sie
+statistisch zusammen und erzeugt farbige 3D-Abweichungskarten.
+
+> Prototyp für eine Doktorarbeit im Bereich medizinischer 3D-Druck.
+> Entwickelt und getestet nur mit **öffentlichen, anonymisierten Daten**
+> (PENGWIN-Challenge). Keine Patientendaten im Repository.
+
+## Was gemessen wird
+
+| Maß | Bedeutung | Ideal |
+|---|---|---|
+| **Dice** | Überlappung der Volumina: 2·\|A∩B\| / (\|A\|+\|B\|) | 1 |
+| **Jaccard** | Schnitt durch Vereinigung (strenger als Dice) | 1 |
+| **Oberflächen-Dice (NSD)** | Anteil der Oberfläche, der innerhalb der Toleranz (Standard 1 mm) liegt | 1 |
+| **HD95** | Abweichung, die 95 % der Oberflächenpunkte unterschreiten (mm, symmetrisch) | 0 |
+| **HD max** | größte Oberflächenabweichung (mm) – sehr ausreißerempfindlich | 0 |
+| **ASSD** | mittlerer symmetrischer Oberflächenabstand (mm) | 0 |
+| **Volumendifferenz** | (KI − händisch) / händisch in % – positiv = KI zu groß | 0 |
+
+Oberflächenabstände werden zwischen den Mittelpunkten der Oberflächen-Voxel
+gemessen (euklidische Distanztransformation, Voxelgröße in mm berücksichtigt,
+auch bei dicken Schichten). Die Diskretisierung kann bis etwa eine halbe
+Voxelbreite ausmachen. Alle Formeln stehen lesbar in
+[`segcompare/metrics.py`](segcompare/metrics.py) und sind mit Kugeln getestet,
+deren richtige Werte sich von Hand ausrechnen lassen.
+
+**Warum mehrere Maße?** Ein großer Knochen erreicht fast immer Dice > 0,95 –
+auch wenn die KI ein kleines, klinisch wichtiges Fragment übersieht. Das zeigt
+erst der Oberflächenabstand (siehe Test
+`test_missed_fragment_hides_in_dice_and_hd95_but_shows_in_max_distance`).
+Empfehlungen zur Auswahl: *Metrics Reloaded* (Maier-Hein et al., Nature Methods 2024).
+
+## Installation
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Optional, um selbst KI-Segmentierungen mit TotalSegmentator zu erzeugen, siehe
+`requirements-ki.txt`.
+
+## Benutzung
+
+Händische und KI-Segmentierungen liegen in zwei Ordnern, **gleicher Dateiname =
+gleicher Fall** (`.nii.gz`, `.mha`, `.nrrd` …). Eine Zuordnungsdatei sagt, welche
+Label-Nummern zu welcher Struktur gehören – nötig, weil Mensch und KI
+unterschiedlich nummerieren (siehe
+[`mappings/pengwin_vs_totalsegmentator.json`](mappings/pengwin_vs_totalsegmentator.json)).
+
+```bash
+.venv/bin/python segcompare.py \
+  --ref daten/pengwin/haendisch \
+  --test daten/pengwin/ki \
+  --mapping mappings/pengwin_vs_totalsegmentator.json \
+  --tolerance 1 --maps
+```
+
+Ergebnis im Ordner `ergebnisse/`:
+
+- `ergebnisse.csv` – eine Zeile je Fall und Struktur (Semikolon + Dezimalkomma, öffnet direkt in Excel)
+- `bericht.html` – Zusammenfassung (Mittelwert ± SD, Median [IQR]) und Boxplots
+- `abweichungskarten/*.ply` – Oberfläche der KI-Segmentierung, eingefärbt:
+  **blau** = KI zu klein, **weiß** = übereinstimmend, **rot** = KI zu groß (Skala ±2 mm).
+  Öffnen z. B. mit MeshLab, 3D Slicer oder Blender.
+
+Liegen KI- und händische Segmentierung auf unterschiedlichen Voxelgittern, wird
+die KI-Segmentierung automatisch angeglichen (nächster Nachbar) und das im
+Bericht vermerkt.
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest
+```
+
+## Grenzen des Prototyps
+
+- Die händische Segmentierung gilt als Referenz – sie ist aber selbst nicht
+  fehlerfrei. Aussagekräftig wird der Vergleich erst mit der **Abweichung
+  zwischen zwei Menschen** (Inter-Rater-Variabilität) als Maßstab.
+- Fragmente werden derzeit je Knochen zusammengefasst; ob die KI Fragmente
+  *trennt*, wird noch nicht bewertet.
+- Statistische Tests (z. B. Wilcoxon, Bland-Altman) sind noch nicht eingebaut.
+
+## Erstes Ergebnis (Prototyp, 3 PENGWIN-Fälle, 2026-12-09)
+
+TotalSegmentator 2.4.0 (Modell „total“, normale Auflösung, Apple-GPU, 1,5–2 min pro Fall)
+gegen die händischen PENGWIN-Segmentierungen, Mittelwert ± SD, n = 3:
+
+| Struktur | Dice | Oberflächen-Dice (1 mm) | HD95 (mm) | ASSD (mm) | Volumendifferenz |
+|---|---|---|---|---|---|
+| Kreuzbein, KI **ohne** S1 | 0,814 ± 0,017 | 0,798 ± 0,026 | 8,38 ± 0,58 | 1,12 ± 0,05 | −13,9 ± 1,8 % |
+| Kreuzbein, KI **mit** S1 | 0,925 ± 0,024 | 0,887 ± 0,034 | 2,19 ± 1,05 | 0,59 ± 0,08 | +8,4 ± 2,9 % |
+| Hüftbein links | 0,933 ± 0,008 | 0,844 ± 0,016 | 1,54 ± 0,14 | 0,61 ± 0,05 | +12,3 ± 1,7 % |
+| Hüftbein rechts | 0,931 ± 0,005 | 0,836 ± 0,001 | 1,69 ± 0,18 | 0,63 ± 0,02 | +12,8 ± 1,3 % |
+
+Zwei Lehren daraus:
+1. **Definitionen angleichen, bevor man misst.** TotalSegmentator führt den
+   obersten Kreuzbeinwirbel (S1) als eigene Klasse, PENGWIN zählt ihn zum
+   Kreuzbein. Ohne Angleichung sieht die KI deutlich schlechter aus, als sie ist.
+2. **Systematische Abweichung statt Zufallsfehler.** Die KI-Knochen sind
+   durchgehend etwa 0,6 mm „dicker“ (+8–13 % Volumen, Abweichungskarte fast
+   überall leicht rot). Das spricht für eine andere Grenzziehung an der
+   Knochenoberfläche, nicht für Fehlerkennungen.
+
+Nur 3 Fälle – das ist ein Funktionstest, keine belastbare Aussage.
+
+## Datenquelle für die Entwicklung
+
+PENGWIN Task 1 – Pelvic Fracture Segmentation on CT, Trainingsdaten,
+<https://zenodo.org/records/10927452>, Lizenz CC BY 4.0.

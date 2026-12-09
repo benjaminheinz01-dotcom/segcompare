@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Imaging data never goes to git (size, licences, privacy)
+daten/
+ergebnisse/
+*.nii
+*.nii.gz
+*.mha
+*.mhd
+*.raw
+*.nrrd
+*.dcm
+*.ply
+.DS_Store
