@@ -7,6 +7,7 @@ import numpy as np
 import trimesh
 from skimage.measure import marching_cubes
 
+from .fragments import compare_fragments
 from .labels import LabelMap, Mapping, load_labelmap, resample_like, same_geometry, select
 from .metrics import compare_masks, crop_to_union, signed_distance
 
@@ -41,8 +42,13 @@ def pair_cases(ref_dir: Path, test_dir: Path) -> Tuple[List[Tuple[str, Path, Pat
 
 
 def compare_case(case: str, ref_path: Path, test_path: Path, mapping: Mapping,
-                 tolerance_mm: float = 1.0, deviation_dir: Optional[Path] = None) -> Tuple[List[Row], List[str]]:
-    """All structures of one case. Optionally writes deviation maps (PLY)."""
+                 tolerance_mm: float = 1.0, deviation_dir: Optional[Path] = None,
+                 fragments: Optional[list] = None, min_fragment_ml: float = 0.1) -> Tuple[List[Row], List[str]]:
+    """All structures of one case. Optionally writes deviation maps (PLY).
+
+    If ``fragments`` is a list, the fragment comparison is run as well and its
+    ``(results, summary)`` per structure is appended to that list.
+    """
     ref = load_labelmap(ref_path)
     test = load_labelmap(test_path)
     notes = []
@@ -56,6 +62,11 @@ def compare_case(case: str, ref_path: Path, test_path: Path, mapping: Mapping,
         m_test = select(test, labels["test"])
         result = compare_masks(m_ref, m_test, ref.spacing, tolerance_mm)
         rows.append(Row(case, name, result.as_dict()))
+        if fragments is not None:
+            voxel_ml = float(np.prod(ref.spacing)) / 1000.0
+            fragments.append(compare_fragments(case, name, ref.array, test.array, labels["reference"],
+                                               labels["test"], voxel_ml, mapping.test_fragments,
+                                               min_fragment_ml))
         if deviation_dir is not None and m_ref.any() and m_test.any():
             target = deviation_dir / f"{case}_{_slug(name)}_abweichung.ply"
             deviation_map(m_ref, m_test, ref.spacing, target, axis_signs(ref))
@@ -63,12 +74,14 @@ def compare_case(case: str, ref_path: Path, test_path: Path, mapping: Mapping,
 
 
 def compare_folders(ref_dir: Path, test_dir: Path, mapping: Mapping, tolerance_mm: float = 1.0,
-                    deviation_dir: Optional[Path] = None, progress=print) -> Tuple[List[Row], List[str]]:
+                    deviation_dir: Optional[Path] = None, progress=print, fragments: Optional[list] = None,
+                    min_fragment_ml: float = 0.1) -> Tuple[List[Row], List[str]]:
     pairs, notes = pair_cases(ref_dir, test_dir)
     rows: List[Row] = []
     for i, (case, ref_path, test_path) in enumerate(pairs, 1):
         progress(f"[{i}/{len(pairs)}] Fall {case} …")
-        case_rows, case_notes = compare_case(case, ref_path, test_path, mapping, tolerance_mm, deviation_dir)
+        case_rows, case_notes = compare_case(case, ref_path, test_path, mapping, tolerance_mm,
+                                              deviation_dir, fragments, min_fragment_ml)
         rows += case_rows
         notes += case_notes
     return rows, notes

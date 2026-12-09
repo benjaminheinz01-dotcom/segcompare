@@ -5,7 +5,8 @@ from pathlib import Path
 
 from .compare import compare_case, compare_folders, case_id
 from .labels import load_mapping
-from .report import print_summary, write_csv, write_html
+from .report import (print_fragment_summary, print_summary, write_csv, write_fragment_csv,
+                     write_html)
 from .viewer import write_viewer
 
 
@@ -21,6 +22,10 @@ def main(argv=None) -> int:
                     help="Toleranz für den Oberflächen-Dice in mm (Standard 1,0)")
     ap.add_argument("--maps", action="store_true",
                     help="farbige 3D-Abweichungskarten (PLY) und drehbare 3D-Ansicht (ansicht_3d.html) erzeugen")
+    ap.add_argument("--fragments", action="store_true",
+                    help="Fragment-Ebene: erkennt die KI jedes Bruchstück und hält es getrennt? (fragmente.csv)")
+    ap.add_argument("--min-fragment-ml", type=lambda s: float(s.replace(",", ".")), default=0.1,
+                    help="KI-Teile unter diesem Volumen gelten als Rauschen (Standard 0,1 ml)")
     args = ap.parse_args(argv)
 
     for p in (args.ref, args.test, args.mapping):
@@ -29,11 +34,14 @@ def main(argv=None) -> int:
             return 2
     mapping = load_mapping(args.mapping)
     maps_dir = args.out / "abweichungskarten" if args.maps else None
+    fragments = [] if args.fragments else None
 
     if args.ref.is_dir():
-        rows, notes = compare_folders(args.ref, args.test, mapping, args.tolerance, maps_dir)
+        rows, notes = compare_folders(args.ref, args.test, mapping, args.tolerance, maps_dir,
+                                      fragments=fragments, min_fragment_ml=args.min_fragment_ml)
     else:
-        rows, notes = compare_case(case_id(args.ref), args.ref, args.test, mapping, args.tolerance, maps_dir)
+        rows, notes = compare_case(case_id(args.ref), args.ref, args.test, mapping, args.tolerance, maps_dir,
+                                   fragments, args.min_fragment_ml)
     if not rows:
         print("Keine passenden Fallpaare gefunden (gleicher Dateiname in beiden Ordnern?).", file=sys.stderr)
         return 2
@@ -44,11 +52,17 @@ def main(argv=None) -> int:
         write_viewer(maps_dir, args.out / "ansicht_3d.html", f"Abweichungskarten – {mapping.name}",
                      args.out / "ergebnisse.csv")
         viewer = "ansicht_3d.html"
-    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes, viewer)
+    if fragments is not None:
+        write_fragment_csv(fragments, args.out / "fragmente.csv")
+    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes, viewer, fragments)
     print_summary(rows, args.tolerance)
+    if fragments is not None:
+        print_fragment_summary(fragments)
     for n in notes:
         print(f"Hinweis: {n}")
     print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nBericht: {args.out / 'bericht.html'}")
+    if fragments is not None:
+        print(f"Fragmente: {args.out / 'fragmente.csv'}")
     if maps_dir:
         print(f"Abweichungskarten: {maps_dir}/ (blau = KI zu klein, rot = KI zu groß)")
         if viewer:

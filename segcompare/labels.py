@@ -8,8 +8,14 @@ hip_left = one number). A *mapping* file says which numbers belong together:
       "name": "PENGWIN (manuell) vs. TotalSegmentator",
       "structures": {
         "Hüftbein links": {"reference": [11, 12, ...], "test": [77]}
-      }
+      },
+      "test_fragments": "components"
     }
+
+``test_fragments`` (only for ``--fragments``): "components" if the AI marks
+the whole bone with one number (fragments = connected pieces), "labels" if it
+gives each fragment its own number. In the manual segmentation every label
+is one fragment.
 """
 import json
 from dataclasses import dataclass
@@ -37,6 +43,7 @@ class LabelMap:
 class Mapping:
     name: str
     structures: Dict[str, Dict[str, List[int]]]
+    test_fragments: str = "components"
 
 
 def load_labelmap(path: Path) -> LabelMap:
@@ -50,7 +57,8 @@ def load_labelmap(path: Path) -> LabelMap:
 
 def load_mapping(path: Path) -> Mapping:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return Mapping(data.get("name", Path(path).stem), data["structures"])
+    return Mapping(data.get("name", Path(path).stem), data["structures"],
+                   data.get("test_fragments", "components"))
 
 
 def same_geometry(a: LabelMap, b: LabelMap, tol: float = 1e-3) -> bool:

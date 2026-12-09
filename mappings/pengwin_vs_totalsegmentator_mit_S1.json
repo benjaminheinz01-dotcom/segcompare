@@ -1,6 +1,7 @@
 {
   "name": "PENGWIN (händisch) vs. TotalSegmentator – Becken, Kreuzbein inkl. S1",
   "hinweis": "Wie pengwin_vs_totalsegmentator.json, aber TotalSegmentator-Kreuzbein = sacrum (25) + vertebrae_S1 (26), weil PENGWIN S1 zum Kreuzbein zählt. KI-Lauf mit ROI inkl. vertebrae_S1 nötig.",
+  "test_fragments": "components",
   "structures": {
     "Kreuzbein":        {"reference": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],           "test": [25, 26]},
     "Hüftbein links":   {"reference": [11, 12, 13, 14, 15, 16, 17, 18, 19, 20],  "test": [77]},

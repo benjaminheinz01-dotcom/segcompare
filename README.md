@@ -57,7 +57,7 @@ unterschiedlich nummerieren (siehe
   --ref daten/pengwin/haendisch \
   --test daten/pengwin/ki \
   --mapping mappings/pengwin_vs_totalsegmentator.json \
-  --tolerance 1 --maps
+  --tolerance 1 --maps --fragments
 ```
 
 Ergebnis im Ordner `ergebnisse/`:
@@ -77,9 +77,36 @@ Ergebnis im Ordner `ergebnisse/`:
   vollen Auflösung. Für schon vorhandene Karten neu erzeugen:
   `.venv/bin/python -m segcompare.viewer ergebnisse/B_mit_S1`
 
+- `fragmente.csv` (mit `--fragments`) – eine Zeile je händischem Fragment: Volumen,
+  wie viel davon im KI-Knochen liegt, bestes KI-Teil und Status (siehe unten)
+
 Liegen KI- und händische Segmentierung auf unterschiedlichen Voxelgittern, wird
 die KI-Segmentierung automatisch angeglichen (nächster Nachbar) und das im
 Bericht vermerkt.
+
+## Fragment-Ebene (`--fragments`)
+
+Bei einer Fraktur reicht „der Knochen stimmt zu 93 %“ nicht: Ein Fragment, das die
+KI mit dem Hauptstück **verschmilzt**, lässt sich im gedruckten Modell nicht
+reponieren – und fällt im Dice kaum auf. Deshalb wird jedes händische Fragment
+(ein Label = ein Fragment) einzeln bewertet:
+
+| Status | Bedeutung |
+|---|---|
+| **getrennt erkannt** | genau ein KI-Teil trifft das Fragment mit IoU > 0,5 |
+| **verschmolzen** | liegt im KI-Knochen, aber in einem Teil, das hauptsächlich zu einem anderen Fragment gehört – Bruchlinie nicht erkannt |
+| **unvollständig** | größtenteils abgedeckt, aber kein einzelnes KI-Teil passt (z. B. zerteilt) |
+| **übersehen** | weniger als die Hälfte des Fragments liegt im KI-Knochen |
+
+KI-Teile sind entweder ihre Labels (`"test_fragments": "labels"` in der
+Zuordnungsdatei, für Modelle, die Fragmente nummerieren) oder – für Modelle wie
+TotalSegmentator, die nur „den Knochen“ kennen – die zusammenhängenden Stücke
+der KI-Maske (`"components"`, Standard; Stücke unter 0,1 ml gelten als Rauschen,
+einstellbar mit `--min-fragment-ml`). KI-Teile außerhalb des Knochens zählen als
+*zusätzlich*. Zusammenfassung: Fragment-F1 = 2·getrennt / (2·getrennt + nicht
+getrennt + zusätzlich). Die IoU-Schwelle 0,5 stammt aus der Instanz-Zuordnung
+der *Panoptic Quality* (Kirillov et al., CVPR 2019); oberhalb davon kann ein
+Fragment höchstens einen Partner haben. Code: [`segcompare/fragments.py`](segcompare/fragments.py).
 
 ## Tests
 
@@ -92,8 +119,9 @@ Bericht vermerkt.
 - Die händische Segmentierung gilt als Referenz – sie ist aber selbst nicht
   fehlerfrei. Aussagekräftig wird der Vergleich erst mit der **Abweichung
   zwischen zwei Menschen** (Inter-Rater-Variabilität) als Maßstab.
-- Fragmente werden derzeit je Knochen zusammengefasst; ob die KI Fragmente
-  *trennt*, wird noch nicht bewertet.
+- Der Fragment-F1 zählt auch unverletzte Knochen (ein Fragment = das ganze
+  Hüftbein) mit; für Frakturaussagen besser die Nebenfragmente getrennt
+  betrachten (siehe Ergebnis unten).
 - Statistische Tests (z. B. Wilcoxon, Bland-Altman) sind noch nicht eingebaut.
 
 ## Erstes Ergebnis (Prototyp, 3 PENGWIN-Fälle, 2026-12-09)
@@ -108,7 +136,7 @@ gegen die händischen PENGWIN-Segmentierungen, Mittelwert ± SD, n = 3:
 | Hüftbein links | 0,933 ± 0,008 | 0,844 ± 0,016 | 1,54 ± 0,14 | 0,61 ± 0,05 | +12,3 ± 1,7 % |
 | Hüftbein rechts | 0,931 ± 0,005 | 0,836 ± 0,001 | 1,69 ± 0,18 | 0,63 ± 0,02 | +12,8 ± 1,3 % |
 
-Zwei Lehren daraus:
+Drei Lehren daraus:
 1. **Definitionen angleichen, bevor man misst.** TotalSegmentator führt den
    obersten Kreuzbeinwirbel (S1) als eigene Klasse, PENGWIN zählt ihn zum
    Kreuzbein. Ohne Angleichung sieht die KI deutlich schlechter aus, als sie ist.
@@ -116,6 +144,19 @@ Zwei Lehren daraus:
    durchgehend etwa 0,6 mm „dicker“ (+8–13 % Volumen, Abweichungskarte fast
    überall leicht rot). Das spricht für eine andere Grenzziehung an der
    Knochenoberfläche, nicht für Fehlerkennungen.
+
+3. **Erkannt ja, getrennt nein.** Auf Fragment-Ebene (`--fragments`) liegt jedes
+   der 19 händischen Fragmente zu ≥ 90 % im KI-Knochen – übersehen wird nichts.
+   Von den 10 Nebenfragmenten (alle außer dem jeweils größten Stück) trennt die
+   KI aber nur **eines** ab (Fall 006, Hüfte rechts, 11 ml); neun verschmilzt sie
+   mit dem Hauptstück. Erwartbar, denn TotalSegmentator ist nicht auf Frakturen
+   trainiert – genau diese Lücke müsste ein frakturfähiges Modell schließen.
+
+   | Struktur | Fragmente | getrennt | verschmolzen | unvollständig | übersehen | Fragment-F1 |
+   |---|---|---|---|---|---|---|
+   | Kreuzbein | 8 | 2 | 5 | 1 | 0 | 0,40 |
+   | Hüftbein links | 4 | 3 | 1 | 0 | 0 | 0,86 |
+   | Hüftbein rechts | 7 | 4 | 3 | 0 | 0 | 0,73 |
 
 Nur 3 Fälle – das ist ein Funktionstest, keine belastbare Aussage.
 
