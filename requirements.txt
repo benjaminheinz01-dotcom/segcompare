@@ -4,5 +4,6 @@ scipy
 SimpleITK
 scikit-image
 trimesh
+fast_simplification   # mesh reduction for the 3D view
 matplotlib
 pytest

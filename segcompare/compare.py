@@ -58,7 +58,7 @@ def compare_case(case: str, ref_path: Path, test_path: Path, mapping: Mapping,
         rows.append(Row(case, name, result.as_dict()))
         if deviation_dir is not None and m_ref.any() and m_test.any():
             target = deviation_dir / f"{case}_{_slug(name)}_abweichung.ply"
-            deviation_map(m_ref, m_test, ref.spacing, target)
+            deviation_map(m_ref, m_test, ref.spacing, target, axis_signs(ref))
     return rows, notes
 
 
@@ -74,7 +74,18 @@ def compare_folders(ref_dir: Path, test_dir: Path, mapping: Mapping, tolerance_m
     return rows, notes
 
 
-def deviation_map(ref: np.ndarray, test: np.ndarray, spacing, target: Path) -> trimesh.Trimesh:
+def axis_signs(labelmap: LabelMap) -> Tuple[float, float, float]:
+    """+1/-1 per axis (x, y, z) so that the mesh is in patient coordinates (LPS:
+    +x = patient left, +y = back, +z = head), even if the image is stored
+    mirrored. Without this the "front" view could show the bone from behind."""
+    if labelmap.image is None:
+        return (1.0, 1.0, 1.0)
+    d = np.asarray(labelmap.image.GetDirection(), float).reshape(3, 3)
+    return tuple(float(np.sign(d[i, i]) or 1.0) for i in range(3))
+
+
+def deviation_map(ref: np.ndarray, test: np.ndarray, spacing, target: Path,
+                  signs: Tuple[float, float, float] = (1.0, 1.0, 1.0)) -> trimesh.Trimesh:
     """Surface of the AI segmentation, coloured by its distance to the manual one.
 
     Blue  = AI surface lies inside the manual one (AI too small there),
@@ -88,12 +99,17 @@ def deviation_map(ref: np.ndarray, test: np.ndarray, spacing, target: Path) -> t
     verts -= 1                                                    # undo padding (voxel units)
     # Light smoothing removes the voxel "staircase", which otherwise shows up
     # as alternating colour stripes (the steps are up to half a voxel off).
-    mesh = trimesh.Trimesh((verts * np.asarray(spacing))[:, ::-1], faces[:, ::-1], process=False)
+    mesh = trimesh.Trimesh((verts * np.asarray(spacing))[:, ::-1], faces, process=False)  # outward normals
     trimesh.smoothing.filter_taubin(mesh, iterations=10)
     # Trilinear lookup of the signed distance at every (smoothed) vertex.
     from scipy.ndimage import map_coordinates
     voxel_pos = mesh.vertices[:, ::-1] / np.asarray(spacing)
     dist = map_coordinates(sdf, voxel_pos.T, order=1, mode="nearest")
+    flip = np.asarray(signs, float)
+    if (flip < 0).any():
+        mesh.vertices = mesh.vertices * flip
+        if (flip < 0).sum() % 2:                                  # a mirror turns the faces inside out
+            mesh.faces = mesh.faces[:, ::-1]
     mesh.visual.vertex_colors = _diverging(dist)
     mesh.vertex_attributes["abweichung_mm"] = dist.astype(np.float32)
     target.parent.mkdir(parents=True, exist_ok=True)

@@ -79,7 +79,9 @@ def print_summary(rows: Sequence[Row], tolerance_mm: float) -> None:
               f"{cell('assd_mm', 2)}  {cell('volume_diff_pct', 1)}")
 
 
-def write_html(rows: Sequence[Row], path: Path, title: str, tolerance_mm: float, notes: List[str]) -> None:
+def write_html(rows: Sequence[Row], path: Path, title: str, tolerance_mm: float, notes: List[str],
+               viewer: str = "") -> None:
+    """viewer: relative link to the 3D view (ansicht_3d.html), if one was made."""
     stats = summarise(rows)
     structures = list(stats)
     plots = "".join(_boxplot(rows, structures, key, COLUMNS[key][0]) for key in ["dice", "nsd", "hd95_mm", "assd_mm"])
@@ -115,6 +117,7 @@ small{{color:#6e6e73}} .plots{{display:grid;grid-template-columns:repeat(2,1fr);
 Oberflächen-Dice bei {de(tolerance_mm, 1)} mm Toleranz</p>
 <div class="box"><b>Lesehilfe:</b> Dice/Oberflächen-Dice 1 = perfekt. HD95 = Abweichung, die 95 % der Oberfläche
 unterschreiten (mm). ASSD = mittlerer Oberflächenabstand (mm). Volumendifferenz &gt; 0 = KI-Segmentierung größer als händische.</div>
+{f'<p class="box">🧊 <a href="{html.escape(viewer)}"><b>3D-Abweichungskarten öffnen</b></a> – drehbare Oberflächen, blau = KI zu klein, rot = KI zu groß.</p>' if viewer else ''}
 <h2>Zusammenfassung je Struktur</h2>
 <table><thead><tr><th>Struktur</th><th>n</th>{''.join(f'<th>{COLUMNS[k][0]}</th>' for k in SUMMARY_KEYS)}</tr></thead>
 <tbody>{summary_rows}</tbody></table>

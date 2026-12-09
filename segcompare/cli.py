@@ -6,6 +6,7 @@ from pathlib import Path
 from .compare import compare_case, compare_folders, case_id
 from .labels import load_mapping
 from .report import print_summary, write_csv, write_html
+from .viewer import write_viewer
 
 
 def main(argv=None) -> int:
@@ -18,7 +19,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path("ergebnisse"), help="Ausgabeordner (Standard: ergebnisse)")
     ap.add_argument("--tolerance", type=lambda s: float(s.replace(",", ".")), default=1.0,
                     help="Toleranz für den Oberflächen-Dice in mm (Standard 1,0)")
-    ap.add_argument("--maps", action="store_true", help="farbige 3D-Abweichungskarten (PLY) erzeugen")
+    ap.add_argument("--maps", action="store_true",
+                    help="farbige 3D-Abweichungskarten (PLY) und drehbare 3D-Ansicht (ansicht_3d.html) erzeugen")
     args = ap.parse_args(argv)
 
     for p in (args.ref, args.test, args.mapping):
@@ -37,11 +39,18 @@ def main(argv=None) -> int:
         return 2
 
     write_csv(rows, args.out / "ergebnisse.csv")
-    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes)
+    viewer = ""
+    if maps_dir and any(maps_dir.glob("*_abweichung.ply")):
+        write_viewer(maps_dir, args.out / "ansicht_3d.html", f"Abweichungskarten – {mapping.name}",
+                     args.out / "ergebnisse.csv")
+        viewer = "ansicht_3d.html"
+    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes, viewer)
     print_summary(rows, args.tolerance)
     for n in notes:
         print(f"Hinweis: {n}")
     print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nBericht: {args.out / 'bericht.html'}")
     if maps_dir:
         print(f"Abweichungskarten: {maps_dir}/ (blau = KI zu klein, rot = KI zu groß)")
+        if viewer:
+            print(f"3D-Ansicht: {args.out / viewer}")
     return 0

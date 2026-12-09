@@ -88,3 +88,28 @@ def test_different_voxel_grid_is_resampled(tmp_path):
                  "--mapping", str(mapping), "--out", str(tmp_path / "e")])
     assert code == 0
     assert "angeglichen" in (tmp_path / "e" / "bericht.html").read_text(encoding="utf-8")
+
+
+def test_cli_writes_self_contained_3d_view(tmp_path):
+    ref_dir, test_dir, mapping = make_dataset(tmp_path)
+    out = tmp_path / "ergebnisse"
+    assert main(["--ref", str(ref_dir), "--test", str(test_dir), "--mapping", str(mapping),
+                 "--out", str(out), "--maps"]) == 0
+    page = (out / "ansicht_3d.html").read_text(encoding="utf-8")
+    assert "data:text/javascript;base64," in page               # three.js embedded, works offline
+    data = json.loads(page.split("const DATA = ", 1)[1].split(";\n", 1)[0])
+    assert [(d["case"], d["structure"]) for d in data] == [("001", "Knochen"), ("002", "Knochen")]
+    assert data[0]["metrics"]["Dice"].startswith("0,9")          # metrics taken from ergebnisse.csv
+    s = data[0]["stats"]
+    assert 0.8 < s["mean"] < 1.5 and s["smaller"] == 0           # AI ~1 mm too large everywhere
+    assert abs(s["within1"] + s["larger"] + s["smaller"] - 1) < 1e-6
+    assert 'href="ansicht_3d.html"' in (out / "bericht.html").read_text(encoding="utf-8")
+
+
+def test_mirrored_image_gives_outward_facing_mesh(tmp_path):
+    from segcompare.compare import deviation_map
+    ref, test = sphere(20), sphere(21)
+    plain = deviation_map(ref, test, SPACING, tmp_path / "a.ply")
+    mirrored = deviation_map(ref, test, SPACING, tmp_path / "b.ply", signs=(-1.0, 1.0, 1.0))
+    assert np.allclose(mirrored.vertices[:, 0], -plain.vertices[:, 0])
+    assert mirrored.volume > 0 and plain.volume > 0                # faces still point outwards

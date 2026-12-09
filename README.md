@@ -66,7 +66,16 @@ Ergebnis im Ordner `ergebnisse/`:
 - `bericht.html` – Zusammenfassung (Mittelwert ± SD, Median [IQR]) und Boxplots
 - `abweichungskarten/*.ply` – Oberfläche der KI-Segmentierung, eingefärbt:
   **blau** = KI zu klein, **weiß** = übereinstimmend, **rot** = KI zu groß (Skala ±2 mm).
-  Öffnen z. B. mit MeshLab, 3D Slicer oder Blender.
+  Öffnen z. B. mit MeshLab, 3D Slicer oder Blender. Koordinaten in mm,
+  Patientenrichtung (LPS: +x = links, +y = hinten, +z = Kopf).
+- `ansicht_3d.html` – **drehbare 3D-Ansicht** aller Abweichungskarten (Doppelklick,
+  läuft offline, eine einzige Datei zum Weitergeben): Fall und Struktur wählen,
+  Ansicht vorne/hinten/…, Farbskala per Schieberegler, Maus über die Oberfläche
+  zeigt den Abstand in mm, daneben Flächenanteile (± 1 mm / zu groß / zu klein)
+  und die Messwerte aus `ergebnisse.csv`. Für die Anzeige wird das Netz auf
+  40 000 Dreiecke reduziert und geglättet – die Messwerte stammen aus der
+  vollen Auflösung. Für schon vorhandene Karten neu erzeugen:
+  `.venv/bin/python -m segcompare.viewer ergebnisse/B_mit_S1`
 
 Liegen KI- und händische Segmentierung auf unterschiedlichen Voxelgittern, wird
 die KI-Segmentierung automatisch angeglichen (nächster Nachbar) und das im
