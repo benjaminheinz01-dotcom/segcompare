@@ -108,6 +108,33 @@ getrennt + zusätzlich). Die IoU-Schwelle 0,5 stammt aus der Instanz-Zuordnung
 der *Panoptic Quality* (Kirillov et al., CVPR 2019); oberhalb davon kann ein
 Fragment höchstens einen Partner haben. Code: [`segcompare/fragments.py`](segcompare/fragments.py).
 
+## Zweiter Datensatz: NCI IDC „AIMI“ (KI vs. korrigierte KI)
+
+Öffentliche Daten, in denen zu **denselben Bildern** eine KI-Segmentierung (nnU-Net)
+und eine **von Radiologen oder Laien korrigierte Fassung** vorliegen – 581 Paare in
+11 Aufgaben (Niere, Leber, Lunge, Rundherde, Prostata, Brust, Hirntumor; CT, MRT,
+PET/CT). Quelle: [Zenodo 10.5281/zenodo.13244892](https://zenodo.org/records/13244892),
+CC BY 4.0, ca. 690 MB, Format DICOM-SEG.
+
+```bash
+# 1. herunterladen und entpacken nach daten/aimi/roh/<aufgabe>/
+# 2. DICOM-SEG -> NIfTI, Paare bilden, Zuordnungsdateien schreiben
+.venv/bin/python scripts/aimi_prepare.py daten/aimi/roh daten/aimi/nifti
+# 3. segcompare für jede Aufgabe und Prüfergruppe (Radiologe/Laie)
+.venv/bin/python scripts/aimi_run.py daten/aimi/nifti ergebnisse/aimi
+# 4. eine Übersichtsseite über alles
+.venv/bin/python scripts/aimi_summary.py ergebnisse/aimi daten/aimi/nifti/uebersicht.csv
+```
+
+`segcompare/dicomseg.py` liest DICOM-SEG ohne Zusatzbibliothek (nur pydicom) und
+legt KI und Korrektur auf ein gemeinsames Raster, das die Schichten beider abdeckt.
+Liegen sie auf verschiedenen Rastern (andere Pixelgröße, gespiegelte Achsen – bei
+gut der Hälfte der Paare der Fall), wird per nächstem Nachbarn angeglichen.
+
+**Vorsicht bei der Deutung:** Die Referenz ist die *nachgebesserte KI*, keine
+unabhängige händische Segmentierung. Gemessen wird, wie stark der Mensch eingreifen
+musste. Fälle, die ohne Änderung akzeptiert wurden, haben keine Korrektur und fehlen.
+
 ## Statistik
 
 **Im Bericht jeder Auswertung** (`bericht.html`, Tabelle `statistik.csv`):
