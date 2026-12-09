@@ -113,3 +113,16 @@ def test_mirrored_image_gives_outward_facing_mesh(tmp_path):
     mirrored = deviation_map(ref, test, SPACING, tmp_path / "b.ply", signs=(-1.0, 1.0, 1.0))
     assert np.allclose(mirrored.vertices[:, 0], -plain.vertices[:, 0])
     assert mirrored.volume > 0 and plain.volume > 0                # faces still point outwards
+
+
+def test_statistics_in_report_and_comparison_of_two_runs(tmp_path):
+    from segcompare.vergleich import main as vergleich
+    ref_dir, test_dir, mapping = make_dataset(tmp_path)
+    out = tmp_path / "ergebnisse"
+    assert main(["--ref", str(ref_dir), "--test", str(test_dir), "--mapping", str(mapping), "--out", str(out)]) == 0
+    stats = (out / "statistik.csv").read_text(encoding="utf-8-sig")
+    assert "Knochen;ml;2;" in stats and "zu wenige Fälle" in stats
+    assert "Bland-Altman" in (out / "bericht.html").read_text(encoding="utf-8")
+
+    assert vergleich([str(out), str(out), "--out", str(tmp_path / "vgl")]) == 0
+    assert "Wilcoxon" in (tmp_path / "vgl" / "vergleich.html").read_text(encoding="utf-8")

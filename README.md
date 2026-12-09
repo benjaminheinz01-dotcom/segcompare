@@ -108,6 +108,30 @@ getrennt + zusätzlich). Die IoU-Schwelle 0,5 stammt aus der Instanz-Zuordnung
 der *Panoptic Quality* (Kirillov et al., CVPR 2019); oberhalb davon kann ein
 Fragment höchstens einen Partner haben. Code: [`segcompare/fragments.py`](segcompare/fragments.py).
 
+## Statistik
+
+**Im Bericht jeder Auswertung** (`bericht.html`, Tabelle `statistik.csv`):
+
+- **Bland-Altman der Volumen** je Struktur, in ml und in % vom Mittelwert:
+  mittlere Differenz KI − händisch (*Bias*) mit 95-%-Konfidenzintervall,
+  Übereinstimmungsgrenzen (Bias ± 1,96 SD), Steigung (wächst der Fehler mit der
+  Knochengröße? = proportionaler Fehler) und Diagramm. Dazu ein Satz zur Deutung.
+- **Wilcoxon-Vorzeichen-Rang-Test**: Sind die KI-Volumen systematisch größer
+  oder kleiner? Mit dem kleinstmöglichen p bei der vorhandenen Fallzahl.
+
+**Zwei Auswertungen vergleichen** (z. B. zwei KI-Werkzeuge, alte/neue Version,
+andere Einstellung – dieselben Fälle):
+
+```bash
+.venv/bin/python -m segcompare.vergleich ergebnisse/A_ohne_S1 ergebnisse/B_mit_S1 \
+  --name-a "ohne S1" --name-b "mit S1" --out ergebnisse/vergleich_A_B
+```
+
+Ergibt `vergleich.html`/`vergleich.csv`: je Struktur und Messgröße (Dice,
+Oberflächen-Dice, HD95, ASSD, |Volumendifferenz|) Mediane, „B besser in x/n
+Fällen“, gepaarter Wilcoxon-Test und **Holm-korrigiertes p** (viele Tests auf
+einmal), dazu Verlaufslinien je Fall.
+
 ## Tests
 
 ```bash
@@ -122,7 +146,8 @@ Fragment höchstens einen Partner haben. Code: [`segcompare/fragments.py`](segco
 - Der Fragment-F1 zählt auch unverletzte Knochen (ein Fragment = das ganze
   Hüftbein) mit; für Frakturaussagen besser die Nebenfragmente getrennt
   betrachten (siehe Ergebnis unten).
-- Statistische Tests (z. B. Wilcoxon, Bland-Altman) sind noch nicht eingebaut.
+- Statistische Tests brauchen genug Fälle: Mit weniger als 6 Paaren kann der
+  Wilcoxon-Test nie p < 0,05 erreichen; der Bericht weist darauf hin.
 
 ## Erstes Ergebnis (Prototyp, 3 PENGWIN-Fälle, 2026-12-09)
 

@@ -12,6 +12,7 @@ import numpy as np
 
 from .compare import Row
 from .fragments import STATUS
+from .stats_report import stats_html
 
 # Column key -> (German heading, number of decimals)
 COLUMNS = {
@@ -179,6 +180,7 @@ table{{border-collapse:collapse;width:100%;margin:12px 0 28px}} th,td{{border-bo
 th:first-child,td:first-child,td:nth-child(2){{text-align:left}} thead th{{background:#f5f5f7}}
 small{{color:#6e6e73}} .plots{{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}} .plots img{{width:100%}}
 .box{{background:#f5f5f7;border-radius:10px;padding:12px 16px}}
+.warn{{background:#fff4e5;border-radius:10px;padding:10px 16px}}
 .st-0{{color:#1a7f37}} .st-1{{color:#b35900;font-weight:600}} .st-2{{color:#8a6d00}} .st-3{{color:#c62828;font-weight:600}}
 </style></head><body>
 <h1>{html.escape(title)}</h1>
@@ -191,6 +193,7 @@ unterschreiten (mm). ASSD = mittlerer Oberflächenabstand (mm). Volumendifferenz
 <table><thead><tr><th>Struktur</th><th>n</th>{''.join(f'<th>{COLUMNS[k][0]}</th>' for k in SUMMARY_KEYS)}</tr></thead>
 <tbody>{summary_rows}</tbody></table>
 <div class="plots">{plots}</div>
+{stats_html(rows)}
 <h2>Alle Fälle</h2>
 <table><thead><tr><th>Fall</th><th>Struktur</th>{''.join(f'<th>{h}</th>' for h, _ in COLUMNS.values())}<th>Hinweis</th></tr></thead>
 <tbody>{detail_rows}</tbody></table>

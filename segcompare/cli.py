@@ -7,6 +7,7 @@ from .compare import compare_case, compare_folders, case_id
 from .labels import load_mapping
 from .report import (print_fragment_summary, print_summary, write_csv, write_fragment_csv,
                      write_html)
+from .stats_report import print_stats, write_stats_csv
 from .viewer import write_viewer
 
 
@@ -47,6 +48,7 @@ def main(argv=None) -> int:
         return 2
 
     write_csv(rows, args.out / "ergebnisse.csv")
+    write_stats_csv(rows, args.out / "statistik.csv")
     viewer = ""
     if maps_dir and any(maps_dir.glob("*_abweichung.ply")):
         write_viewer(maps_dir, args.out / "ansicht_3d.html", f"Abweichungskarten – {mapping.name}",
@@ -56,11 +58,13 @@ def main(argv=None) -> int:
         write_fragment_csv(fragments, args.out / "fragmente.csv")
     write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes, viewer, fragments)
     print_summary(rows, args.tolerance)
+    print_stats(rows)
     if fragments is not None:
         print_fragment_summary(fragments)
     for n in notes:
         print(f"Hinweis: {n}")
-    print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nBericht: {args.out / 'bericht.html'}")
+    print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nStatistik: {args.out / 'statistik.csv'}"
+          f"\nBericht: {args.out / 'bericht.html'}")
     if fragments is not None:
         print(f"Fragmente: {args.out / 'fragmente.csv'}")
     if maps_dir:
