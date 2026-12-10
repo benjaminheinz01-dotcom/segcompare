@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>segcompare – KI- vs. händische Segmentierung</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>segcompare</h1>
+  <p class="sub">KI- und händische Segmentierung vergleichen: Dateien hineinziehen, Zuordnung wählen, starten.</p>
+  <p class="privacy">🔒 Läuft nur auf diesem Computer. Die Dateien verlassen den Rechner nicht und werden nach der Auswertung gelöscht; nur die Ergebnisse bleiben.</p>
+</header>
+
+<main>
+  <section class="step">
+    <h2><span class="num">1</span> Segmentierungen hineinziehen</h2>
+    <p class="hint">Einzelne Dateien oder ganze Ordner (.nii, .nii.gz, .mha, .nrrd). <b>Gleicher Dateiname = gleicher Fall</b>, z. B. <code>004.mha</code> in beiden Feldern.</p>
+    <div class="zones">
+      <div class="zone" id="zone-ref" tabindex="0" role="button" aria-label="Händische Segmentierungen hinzufügen">
+        <div class="zone-title">Händisch <span>(Referenz)</span></div>
+        <div class="zone-drop">Hierher ziehen oder klicken</div>
+        <ul class="files" id="list-ref"></ul>
+        <input type="file" id="input-ref" multiple hidden>
+      </div>
+      <div class="zone" id="zone-test" tabindex="0" role="button" aria-label="KI-Segmentierungen hinzufügen">
+        <div class="zone-title">KI <span>(wird geprüft)</span></div>
+        <div class="zone-drop">Hierher ziehen oder klicken</div>
+        <ul class="files" id="list-test"></ul>
+        <input type="file" id="input-test" multiple hidden>
+      </div>
+    </div>
+    <div id="pairs" class="pairs"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">2</span> Zuordnung wählen</h2>
+    <p class="hint">Sagt, welche Label-Nummern bei Mensch und KI denselben Knochen meinen.</p>
+    <select id="mapping"></select>
+    <label class="own" id="own-label" hidden>Eigene Zuordnungsdatei (.json):
+      <input type="file" id="mapping-file" accept=".json,application/json">
+    </label>
+    <p id="structures" class="structures"></p>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span> Optionen</h2>
+    <div class="options">
+      <label><input type="checkbox" id="maps" checked> 3D-Abweichungskarten und drehbare 3D-Ansicht</label>
+      <label><input type="checkbox" id="fragments" checked> Fragment-Ebene (erkennt die KI jedes Bruchstück?)</label>
+      <label class="num-field">Toleranz Oberflächen-Dice <input type="text" id="tolerance" value="1,0" inputmode="decimal"> mm</label>
+      <label class="num-field">KI-Teile unter <input type="text" id="min-ml" value="0,1" inputmode="decimal"> ml gelten als Rauschen</label>
+    </div>
+  </section>
+
+  <section class="step run">
+    <button id="start" disabled>Auswertung starten</button>
+    <span id="start-hint" class="hint"></span>
+  </section>
+
+  <section id="progress" class="step" hidden>
+    <h2>Auswertung</h2>
+    <div class="bar"><div id="bar-fill"></div></div>
+    <p id="status"></p>
+    <details id="log-box"><summary>Protokoll</summary><pre id="log"></pre></details>
+  </section>
+
+  <section id="results" class="step" hidden>
+    <h2>Ergebnisse</h2>
+    <div id="result-links" class="links"></div>
+    <p id="folder" class="hint"></p>
+    <iframe id="report" title="Bericht"></iframe>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

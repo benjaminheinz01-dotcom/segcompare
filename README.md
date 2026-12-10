@@ -55,13 +55,35 @@ Empfehlungen zur Auswahl: *Metrics Reloaded* (Maier-Hein et al., Nature Methods 
 
 ## Installation
 
+Python 3.9 oder neuer:
+
 ```bash
+git clone https://github.com/benjaminheinz01-dotcom/segcompare.git
+cd segcompare
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
 Optional, um selbst KI-Segmentierungen mit TotalSegmentator zu erzeugen, siehe
 `requirements-ki.txt`.
+
+## Weboberfläche (ohne Kommandozeile)
+
+```bash
+.venv/bin/python -m segcompare.web
+```
+
+Öffnet `http://127.0.0.1:8766` im Browser. Dort:
+
+1. Händische und KI-Segmentierungen in die zwei Felder ziehen (einzelne Dateien
+   oder ganze Ordner). Die Seite zeigt sofort, welche Fälle ein Paar bilden.
+2. Zuordnung wählen (mitgelieferte Datei oder eigene `.json`).
+3. „Auswertung starten“ – Fortschritt je Fall, danach Bericht, 3D-Ansicht und
+   CSV-Dateien direkt im Browser.
+
+Der Server hört nur auf diesen Computer (127.0.0.1). Die hochgeladenen
+Segmentierungen liegen während der Auswertung in einem temporären Ordner und
+werden danach gelöscht; die Ergebnisse bleiben in `ergebnisse/web/<Zeitpunkt>/`.
 
 ## Benutzung
 

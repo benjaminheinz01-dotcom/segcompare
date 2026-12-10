@@ -46,9 +46,17 @@ class Mapping:
     test_fragments: str = "components"
 
 
+class ReadError(ValueError):
+    """A segmentation file could not be read (damaged or not an image format)."""
+
+
 def load_labelmap(path: Path) -> LabelMap:
     """Read .nii/.nii.gz/.mha/.nrrd (anything SimpleITK understands)."""
-    image = sitk.ReadImage(str(path))
+    try:
+        image = sitk.ReadImage(str(path))
+    except RuntimeError:
+        raise ReadError(f"„{Path(path).name}“ konnte nicht gelesen werden – beschädigt oder keine "
+                        f"Segmentierung (.nii, .nii.gz, .mha, .nrrd)?") from None
     array = sitk.GetArrayFromImage(image)
     if not np.issubdtype(array.dtype, np.integer):
         array = np.rint(array).astype(np.int32)

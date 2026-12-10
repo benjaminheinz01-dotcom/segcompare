@@ -2,6 +2,7 @@
 import argparse
 import sys
 from pathlib import Path
+from typing import Dict, Optional
 
 from .compare import compare_case, compare_folders, case_id
 from .labels import load_mapping
@@ -33,42 +34,58 @@ def main(argv=None) -> int:
         if not p.exists():
             print(f"Nicht gefunden: {p}", file=sys.stderr)
             return 2
-    mapping = load_mapping(args.mapping)
-    maps_dir = args.out / "abweichungskarten" if args.maps else None
-    fragments = [] if args.fragments else None
-
-    if args.ref.is_dir():
-        rows, notes = compare_folders(args.ref, args.test, mapping, args.tolerance, maps_dir,
-                                      fragments=fragments, min_fragment_ml=args.min_fragment_ml)
-    else:
-        rows, notes = compare_case(case_id(args.ref), args.ref, args.test, mapping, args.tolerance, maps_dir,
-                                   fragments, args.min_fragment_ml)
-    if not rows:
+    result = run(args.ref, args.test, load_mapping(args.mapping), args.out, args.tolerance,
+                 args.maps, args.fragments, args.min_fragment_ml)
+    if result is None:
         print("Keine passenden Fallpaare gefunden (gleicher Dateiname in beiden Ordnern?).", file=sys.stderr)
         return 2
+    return 0
 
-    write_csv(rows, args.out / "ergebnisse.csv")
-    write_stats_csv(rows, args.out / "statistik.csv")
+
+def run(ref: Path, test: Path, mapping, out: Path, tolerance: float = 1.0, maps: bool = False,
+        with_fragments: bool = False, min_fragment_ml: float = 0.1, progress=print) -> Optional[Dict[str, Path]]:
+    """The whole evaluation: compare, write tables, report and 3D view, print a summary.
+
+    Shared by the command line and the web interface. Returns the written
+    files by kind (``table``, ``stats``, ``report``, ``fragments``, ``viewer``),
+    or None if no case pairs were found.
+    """
+    maps_dir = out / "abweichungskarten" if maps else None
+    fragments = [] if with_fragments else None
+
+    if ref.is_dir():
+        rows, notes = compare_folders(ref, test, mapping, tolerance, maps_dir, progress=progress,
+                                      fragments=fragments, min_fragment_ml=min_fragment_ml)
+    else:
+        rows, notes = compare_case(case_id(ref), ref, test, mapping, tolerance, maps_dir,
+                                   fragments, min_fragment_ml)
+    if not rows:
+        return None
+
+    files = {"table": out / "ergebnisse.csv", "stats": out / "statistik.csv", "report": out / "bericht.html"}
+    write_csv(rows, files["table"])
+    write_stats_csv(rows, files["stats"])
     viewer = ""
     if maps_dir and any(maps_dir.glob("*_abweichung.ply")):
-        write_viewer(maps_dir, args.out / "ansicht_3d.html", f"Abweichungskarten – {mapping.name}",
-                     args.out / "ergebnisse.csv")
-        viewer = "ansicht_3d.html"
+        progress("3D-Ansicht wird erstellt …")
+        files["viewer"] = out / "ansicht_3d.html"
+        write_viewer(maps_dir, files["viewer"], f"Abweichungskarten – {mapping.name}", files["table"])
+        viewer = files["viewer"].name
     if fragments is not None:
-        write_fragment_csv(fragments, args.out / "fragmente.csv")
-    write_html(rows, args.out / "bericht.html", mapping.name, args.tolerance, notes, viewer, fragments)
-    print_summary(rows, args.tolerance)
+        files["fragments"] = out / "fragmente.csv"
+        write_fragment_csv(fragments, files["fragments"])
+    write_html(rows, files["report"], mapping.name, tolerance, notes, viewer, fragments)
+    print_summary(rows, tolerance)
     print_stats(rows)
     if fragments is not None:
         print_fragment_summary(fragments)
     for n in notes:
         print(f"Hinweis: {n}")
-    print(f"\nTabelle: {args.out / 'ergebnisse.csv'}\nStatistik: {args.out / 'statistik.csv'}"
-          f"\nBericht: {args.out / 'bericht.html'}")
+    print(f"\nTabelle: {files['table']}\nStatistik: {files['stats']}\nBericht: {files['report']}")
     if fragments is not None:
-        print(f"Fragmente: {args.out / 'fragmente.csv'}")
+        print(f"Fragmente: {files['fragments']}")
     if maps_dir:
         print(f"Abweichungskarten: {maps_dir}/ (blau = KI zu klein, rot = KI zu groß)")
         if viewer:
-            print(f"3D-Ansicht: {args.out / viewer}")
-    return 0
+            print(f"3D-Ansicht: {files['viewer']}")
+    return files
